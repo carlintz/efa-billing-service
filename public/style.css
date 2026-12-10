@@ -42,3 +42,5 @@ footer{display:flex;justify-content:space-between;align-items:center;gap:22px;fo
 
 .archive-tooltip p{color:#fff}
 .period-fields{margin-top:20px}.period-fields+.hint{margin:12px 0 16px}
+
+.danger-button{color:#b33945}.danger-button:disabled{opacity:.5;cursor:wait}#history-records td:last-child{white-space:nowrap}

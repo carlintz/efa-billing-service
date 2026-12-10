@@ -48,7 +48,7 @@ export async function bootPersistence({getDraft,restore,onSaved,onSignedOut,onEr
   try{
    const {records:versions}=await api(`/api/settlements?month=${month}&history=1`);$('history-panel').hidden=false;
    $('history-title').textContent=`${month} 수정 이력`;
-   $('history-records').innerHTML=`<table><thead><tr><th>버전</th><th>정산 기간</th><th>상태 / 환율</th><th>청구액 (VAT 포함)</th><th>메모</th><th>저장 일시 · 담당자</th><th>파일 다운로드</th><th>작업</th></tr></thead><tbody>${versions.map(v=>`<tr><td>v${v.version}</td><td>${esc(v.start||'—')} ~ ${esc(v.end||'—')}</td><td>${v.status==='final'?'확정':'작성 중'} / ${esc(v.rate)}</td><td>${v.invoice==null||!Number.isFinite(Number(v.invoice))?'—':Number(v.invoice).toLocaleString('ko-KR',{maximumFractionDigits:0})+'원'}</td><td class="note-cell">${esc(v.note||'—')}</td><td>${esc(when(v.created_at))}<br><small>${esc(v.created_by_email)}</small></td><td><button class="text-button" data-download="raw" data-month="${month}" data-version="${v.version}">RAW CSV ↓</button> <button class="text-button" data-download="excel" data-month="${month}" data-version="${v.version}">정산 Excel ↓</button></td><td><button class="text-button" data-load="${month}" data-version="${v.version}">이 버전 불러오기</button></td></tr>`).join('')}</tbody></table>`;
+   $('history-records').innerHTML=`<table><thead><tr><th>버전</th><th>정산 기간</th><th>상태 / 환율</th><th>청구액 (VAT 포함)</th><th>메모</th><th>저장 일시 · 담당자</th><th>파일 다운로드</th><th>작업</th></tr></thead><tbody>${versions.map(v=>`<tr><td>v${v.version}</td><td>${esc(v.start||'—')} ~ ${esc(v.end||'—')}</td><td>${v.status==='final'?'확정':'작성 중'} / ${esc(v.rate)}</td><td>${v.invoice==null||!Number.isFinite(Number(v.invoice))?'—':Number(v.invoice).toLocaleString('ko-KR',{maximumFractionDigits:0})+'원'}</td><td class="note-cell">${esc(v.note||'—')}</td><td>${esc(when(v.created_at))}<br><small>${esc(v.created_by_email)}</small></td><td><button class="text-button" data-download="raw" data-month="${month}" data-version="${v.version}">RAW CSV ↓</button> <button class="text-button" data-download="excel" data-month="${month}" data-version="${v.version}">정산 Excel ↓</button></td><td><button class="text-button" data-load="${month}" data-version="${v.version}">이 버전 불러오기</button>${v.version===versions[0]?.version?' <span class="tag">최신 · 삭제 불가</span>':member?.role==='admin'?` <button class="text-button danger-button" data-delete-version="${v.version}" data-month="${month}" data-invoice="${esc(v.invoice??'')}">삭제</button>`:''}</td></tr>`).join('')}</tbody></table>`;
   }catch(e){showError(e);}
  }
  $('save-settlement').addEventListener('click',async()=>{
@@ -92,7 +92,14 @@ export async function bootPersistence({getDraft,restore,onSaved,onSignedOut,onEr
   }catch(e){showError(e);}finally{button.disabled=false;button.textContent=old;}
  }
  $('saved-records').addEventListener('click',e=>{const b=e.target.closest('button');if(b?.dataset.download)downloadSaved(b);if(b?.dataset.load)load(b.dataset.load);if(b?.dataset.history)history(b.dataset.history);});
- $('history-records').addEventListener('click',e=>{const b=e.target.closest('button');if(b?.dataset.download)downloadSaved(b);if(b?.dataset.load)load(b.dataset.load,b.dataset.version);});
+ async function deleteVersion(button){
+  if(member?.role!=='admin')return;
+  const month=button.dataset.month,version=Number(button.dataset.deleteVersion),invoice=button.dataset.invoice;
+  if(!confirm(`${month} 정산 v${version} (청구액 ${invoice===''?'미확인':Number(invoice).toLocaleString('ko-KR')+'원'})을 삭제할까요? 이 버전은 수정 이력·불러오기·파일 다운로드에서 제외됩니다. 원본 파일은 보존됩니다.`))return;
+  button.disabled=true;
+  try{await api('/api/settlements',{method:'DELETE',body:JSON.stringify({month,version})});await history(month);onToast(`${month} 정산 v${version}을 삭제했습니다.`);}catch(e){showError(e);button.disabled=false;}
+ }
+ $('history-records').addEventListener('click',e=>{const b=e.target.closest('button');if(b?.dataset.deleteVersion)deleteVersion(b);if(b?.dataset.download)downloadSaved(b);if(b?.dataset.load)load(b.dataset.load,b.dataset.version);});
  $('close-history').addEventListener('click',()=>$('history-panel').hidden=true);
  $('refresh-records').addEventListener('click',()=>refreshList().catch(showError));
  async function showTeam(){

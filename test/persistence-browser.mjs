@@ -18,6 +18,7 @@ await page.route('https://testdb.supabase.co/**',async r=>{
 });
 await page.route('**/api/settlements*',async r=>{
  const request=r.request(),u=new URL(request.url());
+ if(request.method()==='DELETE'){const body=request.postDataJSON();assert.equal(body.version,1);versions=versions.filter(v=>v.version!==body.version);return json(r,{ok:true});}
  if(request.method()==='POST'&&u.searchParams.has('artifact'))return json(r,{artifact:{path:'saved.xlsx',filename:'EFA-v2.xlsx'}});
  if(request.method()==='POST'){
   const body=request.postDataJSON();writes.push(body);
@@ -38,7 +39,10 @@ await page.locator('.page-nav [data-page=history]').click();await page.locator('
 await page.locator('#archive-vat').selectOption('excluded');for(const [metric,amount] of [['seoul','13,377원'],['hongkong','6,688원'],['common','-1,338원']]){await page.locator('#archive-target').selectOption(metric);assert.match(await page.locator('#archive-chart').innerText(),new RegExp(amount));}
 for(const [kind,name] of [['raw','test-billing.csv'],['excel','EFA-v2.xlsx']]){const download=page.waitForEvent('download');await page.locator(`#saved-records [data-download=${kind}][data-month="2026-11"]`).click();assert.equal((await download).suggestedFilename(),name);}
 await page.locator('#archive-target').selectOption('all');await page.locator('#archive-vat').selectOption('included');await page.locator('#archive-chart button').filter({hasText:'2026-11'}).hover();await page.screenshot({path:'test-results/history-desktop.png',fullPage:true});
-await page.locator('[data-history="2026-11"]').click();await page.locator('#history-panel').waitFor({state:'visible'});assert.equal(await page.locator('#history-records tbody tr').count(),2);
+await page.locator('[data-history="2026-11"]').click();await page.locator('#history-panel').waitFor({state:'visible'});assert.equal(await page.locator('#history-records tbody tr').count(),2);assert.equal(await page.locator('#history-records [data-delete-version]').count(),1);assert.equal(await page.locator('#history-records [data-delete-version="2"]').count(),0);
+await page.screenshot({path:'test-results/history-delete-desktop.png',fullPage:true});page.once('dialog',d=>d.dismiss());await page.locator('#history-records [data-delete-version="1"]').click();assert.equal(await page.locator('#history-records tbody tr').count(),2);
+page.once('dialog',d=>{assert.match(d.message(),/v1/);d.accept();});await page.locator('#history-records [data-delete-version="1"]').click();await page.getByText('2026-11 정산 v1을 삭제했습니다.',{exact:true}).waitFor();assert.equal(await page.locator('#history-records tbody tr').count(),1);
+
 await page.locator('#archive-chart button').filter({hasText:'2026-11'}).click();await page.getByText('2026-11 정산을 불러왔습니다.',{exact:true}).waitFor();assert.equal(await page.locator('#period-start').inputValue(),'2026-10-14');assert.equal(await page.locator('#period-end').inputValue(),'2026-11-14');assert.equal(await page.locator('#rate').inputValue(),'1337.66');assert.equal(await page.locator('#settlement-note').inputValue(),'updated');assert.equal(await page.locator('#total').innerText(),'18,727원');
 await page.screenshot({path:'test-results/persistence-desktop.png',fullPage:true});await page.setViewportSize({width:390,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
 await page.reload();await page.locator('#save-settlement').waitFor();await page.locator('#file').setInputFiles({name:'test-billing.csv',mimeType:'text/csv',buffer:Buffer.from(csv)});await page.getByText('월평균 표 조회 완료',{exact:true}).waitFor();

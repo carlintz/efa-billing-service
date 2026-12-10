@@ -18,7 +18,7 @@ test('editor cannot administer accounts and account provisioning never accepts a
 });
 const res=()=>({headers:{},setHeader(k,v){this.headers[k]=v;},end(body){this.body=JSON.parse(body);}});
 test('anonymous requests cannot list or update saved billing or team members',async()=>{
- for(const handler of [settlements,team])for(const method of ['GET','POST']){const r=res();await handler({method,url:'/api/settlements',headers:{}},r);assert.equal(r.statusCode,401);assert.equal(r.headers['Cache-Control'],'no-store');}
+ for(const handler of [settlements,team])for(const method of ['GET','POST','DELETE']){const r=res();await handler({method,url:'/api/settlements',headers:{}},r);assert.equal(r.statusCode,401);assert.equal(r.headers['Cache-Control'],'no-store');}
 });
 test('public configuration never exposes a privileged key',async()=>{
  const oldURL=process.env.EFA_SUPABASE_URL,oldKey=process.env.EFA_SUPABASE_ANON_KEY;
